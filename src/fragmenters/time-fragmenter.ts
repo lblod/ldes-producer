@@ -42,25 +42,40 @@ export default class TimeFragmenter extends Fragmenter {
   constructVersionedMember(member: Member): Member {
     const versionedResourceId = generateVersion(member.id);
     const versionedMember = new Member(versionedResourceId);
+    const nestedVersions = new Map<string, RDF.NamedNode>();
+    member.data
+      .getSubjects(null, null, null)
+      .filter((s) => s.termType === 'NamedNode' && !s.equals(member.id))
+      .map((s) => s.value)
+      .sort()
+      .forEach((uri) =>
+        nestedVersions.set(uri, generateVersion(namedNode(uri)))
+      );
+    const versioned = (term: RDF.Term) =>
+      (term.termType === 'NamedNode' && nestedVersions.get(term.value)) || term;
     member.data.forEach(
       (quadObj) => {
-        if (quadObj.subject.equals(member.id)) {
-          versionedMember.addQuads(
-            quad(
-              versionedResourceId,
-              quadObj.predicate,
-              quadObj.object,
-              quadObj.graph
-            )
-          );
-        } else {
-          versionedMember.addQuads(quadObj);
-        }
+        const subject = quadObj.subject.equals(member.id)
+          ? versionedResourceId
+          : versioned(quadObj.subject);
+        versionedMember.addQuads(
+          quad(
+            subject as RDF.Quad_Subject,
+            quadObj.predicate,
+            versioned(quadObj.object) as RDF.Quad_Object,
+            quadObj.graph
+          )
+        );
       },
       null,
       null,
       null,
       null
+    );
+    nestedVersions.forEach((version, uri) =>
+      versionedMember.addQuads(
+        quad(version, PURL('isVersionOf'), namedNode(uri))
+      )
     );
 
     const dateLiteral = nowLiteral();

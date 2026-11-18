@@ -37,6 +37,7 @@ describe('convertToNode', () => {
 
   it('never pulls a member into another member', () => {
     const versions = `
+<http://ex.org/stream> a <http://w3id.org/ldes#EventStream> .
 <http://ex.org/stream> <https://w3id.org/tree#member> <http://ex.org/zitting/1/v1>, <http://ex.org/zitting/1/v2> .
 <http://ex.org/zitting/1/v1> <http://data.vlaanderen.be/ns/besluit#behandelt> <http://ex.org/agendapunt/1> .
 <http://ex.org/zitting/1/v2> <http://data.vlaanderen.be/ns/besluit#behandelt> <http://ex.org/agendapunt/1> .
