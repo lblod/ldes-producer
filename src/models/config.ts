@@ -14,6 +14,7 @@ export interface Config {
   cacheSize: number;
   baseFolder: string;
   baseUrl: string;
+  skolemPrefix: string;
   cache: Cache;
   updateQueue: Queue<Node | null | void>;
 }
@@ -39,6 +40,9 @@ export function getConfigFromEnv(): Config {
     cacheSize,
     baseFolder: process.env.DATA_FOLDER || '/data',
     baseUrl,
+    skolemPrefix:
+      process.env.SKOLEM_PREFIX ||
+      'http://data.lblod.info/.well-known/genid#',
     cache: new Cache(cacheSize),
     updateQueue: new PromiseQueue<Node | null | void>(),
   };

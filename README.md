@@ -90,7 +90,24 @@ try {
 }
 ```
 
-By default every subject in the body becomes a member. To publish members with nested resources, build the `Member`s yourself and pass them as `members` (instead of `body`): each member is then versioned as a whole: the member and every other named subject in it (its nested resources) get a versioned uri with `dct:isVersionOf`, and the links between them point to those versions.
+By default every subject in the body becomes a member. To publish members with nested resources, build the `Member`s yourself and pass them as `members` (instead of `body`): each member is then versioned as a whole: the member and every other named subject in it (its nested resources) get a versioned uri with `dct:isVersionOf`, and the links between them point to those versions. Blank nodes are skolemized (see `SKOLEM_PREFIX`).
+
+```ts
+const zitting = namedNode('http://data.lblod.info/id/zittingen/1');
+const agendapunt = namedNode('http://data.lblod.info/id/agendapunten/1');
+
+const member = new Member(
+  zitting,
+  new Store([
+    quad(zitting, namedNode('http://data.vlaanderen.be/ns/besluit#behandelt'), agendapunt),
+    quad(agendapunt, namedNode('http://purl.org/dc/terms/title'), literal('Budget 2025')),
+  ])
+);
+
+await addData(config, { folder: 'zittingen', members: [member] });
+```
+
+Both the zitting and its agendapunt get a new version, and the zitting version links to the agendapunt version.
 
 To advertise a SHACL shape on the stream (`tree:shape`), pass `shape` (the IRI of the shape).
 The `ldes:timestampPath` and `ldes:versionOfPath` are already written by the `time-fragmenter` (see `TIME_TREE_RELATION_PATH`).
@@ -109,4 +126,5 @@ The following environment variables can be set:
 - `PAGE_RESOURCES_COUNT`: the number of resources (members) one page should contain. (default: `10`)
 - `SUBFOLDER_NODE_COUNT`: the maximum number of nodes (pages) a subfolder should contain. (default: `10`)
 - `LDES_PRODUCER_LOG_LEVEL`: if set to "debug", will log some debug informations
+- `SKOLEM_PREFIX`: the prefix used to skolemize blank nodes in versioned members. (default: `http://data.lblod.info/.well-known/genid#`)
 - `USE_CORRECT_LDES_NAMESPACE`: if set to true, will use `https://w3id.org/ldes#` namespace instead of `http://w3id.org/ldes#`. This will become the default in a future major release

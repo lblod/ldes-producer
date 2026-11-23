@@ -1,5 +1,6 @@
 import { DataFactory } from 'n3';
 import path from 'path';
+import { v4 as uuid } from 'uuid';
 import {
   generateTreeRelation,
   generateVersion,
@@ -51,8 +52,16 @@ export default class TimeFragmenter extends Fragmenter {
       .forEach((uri) =>
         nestedVersions.set(uri, generateVersion(namedNode(uri)))
       );
-    const versioned = (term: RDF.Term) =>
-      (term.termType === 'NamedNode' && nestedVersions.get(term.value)) || term;
+    const skolemized = new Map<string, RDF.NamedNode>();
+    const versioned = (term: RDF.Term) => {
+      if (term.termType === 'BlankNode') {
+        if (!skolemized.has(term.value)) {
+          skolemized.set(term.value, namedNode(`${this.config.skolemPrefix}${uuid()}`));
+        }
+        return skolemized.get(term.value)!;
+      }
+      return (term.termType === 'NamedNode' && nestedVersions.get(term.value)) || term;
+    };
     member.data.forEach(
       (quadObj) => {
         const subject = quadObj.subject.equals(member.id)

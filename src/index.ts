@@ -67,11 +67,11 @@ export async function getNode(
 
 export async function addData(config: Config, options: AddDataOptions) {
   let members: Iterable<Member>;
-  if (options.members) {
+  if ('members' in options) {
     members = options.members;
   } else {
     const contentTypes = await rdfParser.getContentTypes();
-    if (!options.contentType || !contentTypes.includes(options.contentType)) {
+    if (!contentTypes.includes(options.contentType)) {
       throw error(400, 'Content-Type not recognized');
     }
     members = await extractMembers(options.body, options.contentType);

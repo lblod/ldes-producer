@@ -7,11 +7,17 @@ export interface GetNodeOptions {
   nodeId?: number;
   contentType: string;
 }
-export interface AddDataOptions {
-  contentType?: string;
-  folder: string;
-  body?: any;
-  members?: Member[];
-  fragmenter?: string | Fragmenter | null | undefined;
-  shape?: string;
-}
+export type AddDataOptions =
+  | {
+      folder: string;
+      contentType: string;
+      body: any;
+      fragmenter?: string | Fragmenter | null | undefined;
+      shape?: string;
+    }
+  | {
+      folder: string;
+      members: Member[];
+      fragmenter?: string | Fragmenter | null | undefined;
+      shape?: string;
+    };
