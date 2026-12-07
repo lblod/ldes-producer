@@ -4,8 +4,9 @@ import path from 'path';
 import fs from 'fs';
 
 import rdfParser from 'rdf-parse';
-import { DataFactory, Store } from 'n3';
+import { DataFactory } from 'n3';
 import * as RDF from '@rdfjs/types';
+import { Relation } from '../../models/relation';
 
 import rdfSerializer from 'rdf-serialize';
 import { convertToNode } from '../../converters/node-converters';
@@ -46,15 +47,17 @@ function readTriplesStream(file: string, baseIRI = '.'): jsstream.Readable {
 }
 
 // Pages refer to each other with relative IRIs (./2, ../3/12). A page that is read is resolved against a placeholder
-// folder, and its IRIs in that folder are turned back into the same relative IRIs, so a page that is read and
-// written again keeps its references. Resolving them against '.' turned ./1 into /1.
+// folder, and the view and relation targets are turned back into the same relative IRIs after the node is built, so a
+// page that is read and written again keeps its references. Resolving them against '.' turned ./1 into /1.
+// The relative IRIs never go into an n3 Store: n3 >= 1.17 reads an id that starts with '.' as a quoted triple.
+const PLACEHOLDER_ORIGIN = 'http://ldes-producer.invalid';
 const PLACEHOLDER_FOLDER = '/a/b/c/d/e/';
-const PLACEHOLDER_BASE = `http://ldes-producer.invalid${PLACEHOLDER_FOLDER}`;
+const PLACEHOLDER_BASE = `${PLACEHOLDER_ORIGIN}${PLACEHOLDER_FOLDER}`;
 
-export function toRelative(term: RDF.Term): RDF.Term {
+export function toRelative<T extends RDF.Term>(term: T): T {
   if (
     term.termType !== 'NamedNode' ||
-    !term.value.startsWith('http://ldes-producer.invalid/')
+    !term.value.startsWith(`${PLACEHOLDER_ORIGIN}/`)
   ) {
     return term;
   }
@@ -64,30 +67,39 @@ export function toRelative(term: RDF.Term): RDF.Term {
   );
   return DataFactory.namedNode(
     relative.startsWith('..') ? relative : `./${relative}`
-  );
+  ) as unknown as T;
 }
 
 export async function readNode(filePath: string): Promise<Node> {
   try {
     debugLog('reading node at', filePath);
-    const parsed = await createStore(
+    const store = await createStore(
       readTriplesStream(filePath, PLACEHOLDER_BASE)
     );
-    const store = new Store(
-      parsed
-        .getQuads(null, null, null, null)
-        .map((q) =>
-          DataFactory.quad(
-            toRelative(q.subject) as RDF.Quad_Subject,
-            q.predicate,
-            toRelative(q.object) as RDF.Quad_Object,
-            q.graph
-          )
-        )
-    );
     debugLog('store', store);
-    return convertToNode(store);
+    return withRelativeReferences(convertToNode(store));
   } catch (e) {
     throw new Error(`Something went wrong while converting file to node: ${e}`);
   }
+}
+
+function withRelativeReferences(read: Node): Node {
+  const node = new Node({
+    ...read.metadata,
+    view: toRelative(read.metadata.view),
+  });
+  read.relationsMap.forEach((relation) =>
+    node.add_relation(
+      new Relation(
+        relation.id,
+        relation.type,
+        relation.value,
+        toRelative(relation.target),
+        relation.targetId,
+        relation.path
+      )
+    )
+  );
+  node.add_members(...read.members);
+  return node;
 }
