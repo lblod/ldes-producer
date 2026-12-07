@@ -80,4 +80,25 @@ describe('addNode', () => {
     expect(difference(paramsForDiff)).toEqual([]);
     spy.mockRestore();
   });
+
+  it('should keep the relative references of a page that is read again', async () => {
+    const { addData, getConfigFromEnv } = await import('../src');
+    const config = getConfigFromEnv();
+    config.baseFolder = OUT_TEST_FOLDER;
+    const add = (body: string) =>
+      addData(config, {
+        body,
+        folder: 'ldes-mow-register',
+        contentType: 'text/turtle',
+        fragmenter: 'time-fragmenter',
+      });
+
+    // the cache is flushed after each call, so the second call reads the page from disk
+    await add('<http://x.com/1> <http://x.com/y> <http://x.com/z>.');
+    await add('<http://x.com/2> <http://x.com/y> <http://x.com/z>.');
+
+    const page = await readFile(`${OUT_TEST_FOLDER}/ldes-mow-register/1.ttl`, 'utf-8');
+    expect(page).toMatch(/<\.\/1>/);
+    expect(page).not.toMatch(/<\/1>/);
+  });
 });
